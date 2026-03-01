@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — PresentationPincher</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.6; color: #333; max-width: 720px; margin: 0 auto;
+      padding: 40px 20px;
+    }
+    h1 { font-size: 28px; margin-bottom: 8px; color: #1a1a2e; }
+    h2 { font-size: 20px; margin-top: 32px; margin-bottom: 12px; color: #1a1a2e; }
+    p, li { margin-bottom: 12px; }
+    ul { padding-left: 24px; }
+    .updated { color: #888; font-size: 14px; margin-bottom: 32px; }
+    strong { color: #1a1a2e; }
+    a { color: #6C63FF; }
+  </style>
+</head>
+<body>
+  <h1>Privacy Policy</h1>
+  <p class="updated">Last updated: March 1, 2026</p>
+
+  <h2>What This Extension Does</h2>
+  <p>PresentationPincher uses your device's webcam to detect hand gestures (pinch) and advance presentation slides. It works with Google Slides, PowerPoint Online, Canva, and other browser-based presentation tools.</p>
+
+  <h2>Data Access</h2>
+  <p><strong>Webcam:</strong> The extension accesses your webcam solely for real-time hand gesture detection.</p>
+
+  <h2>Local Processing Only</h2>
+  <p>All video and hand-tracking processing happens <strong>entirely on your device</strong>:</p>
+  <ul>
+    <li>Hand landmark detection runs locally using a bundled MediaPipe model &mdash; no cloud API calls are made.</li>
+    <li><strong>No video frames, images, or hand-tracking data are stored, recorded, or transmitted</strong> to any server or third party.</li>
+    <li>The webcam stream is displayed only in the small on-page widget and the tracker tab. It is never captured, saved, or sent anywhere.</li>
+  </ul>
+
+  <h2>Data Collection</h2>
+  <p>PresentationPincher <strong>does not collect any personal data</strong>. We do not collect:</p>
+  <ul>
+    <li>Video or image data</li>
+    <li>Hand landmark or gesture data</li>
+    <li>Browsing history or page content</li>
+    <li>Analytics, telemetry, or usage data</li>
+    <li>Any personally identifiable information</li>
+  </ul>
+
+  <h2>Data Storage</h2>
+  <p>The only data stored is your user preferences and settings:</p>
+  <ul>
+    <li>Whether the extension is enabled or disabled</li>
+    <li>Gesture sensitivity thresholds</li>
+    <li>Engine status (running, stopped, error)</li>
+  </ul>
+  <p>These settings are stored locally in your browser using <code>chrome.storage.local</code> and are never transmitted.</p>
+
+  <h2>Third-Party Services</h2>
+  <p>PresentationPincher does not communicate with any external servers, APIs, or third-party services. All functionality is self-contained within the extension.</p>
+
+  <h2>Permissions</h2>
+  <ul>
+    <li><strong>Camera:</strong> Used solely for local hand gesture detection. The camera stream is stopped immediately when the extension is toggled off.</li>
+    <li><strong>Active Tab / Debugger:</strong> Used to send keyboard events to the active tab to advance slides. No page content is read or modified beyond the visual widget overlay.</li>
+    <li><strong>Storage:</strong> Used to persist your on/off preference and settings locally.</li>
+  </ul>
+
+  <h2>Changes to This Policy</h2>
+  <p>If we update this privacy policy, we will update the &ldquo;Last updated&rdquo; date above.</p>
+
+  <h2>Contact</h2>
+  <p>For privacy questions, contact: <a href="mailto:presentationpincher@gmail.com">presentationpincher@gmail.com</a></p>
+</body>
+</html>

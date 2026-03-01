@@ -1,3 +1,10 @@
+/** @file Service worker — manages tracker tab, debugger, and gesture relay. */
+
+const VALID_MSG_TYPES = new Set([
+  'TOGGLE', 'GESTURE_DETECTED', 'HAND_LANDMARKS',
+  'ENGINE_STATUS', 'GET_STATE', 'CAMERA_GRANTED', 'CAMERA_DENIED',
+]);
+
 let trackerTabId = null;
 let debugTabId = null;
 
@@ -79,14 +86,30 @@ function relayGesture(gesture, data) {
   chrome.storage.local.set({ lastGesture: gesture, lastGestureTime: Date.now() });
 }
 
-// --- Message handler ---
+// --- Message handler (validates all incoming messages) ---
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  // Validate: must be from our own extension
+  if (sender.id !== chrome.runtime.id) return false;
+
+  // Validate: msg must be an object with a known type
+  if (!msg || typeof msg !== 'object' || !VALID_MSG_TYPES.has(msg.type)) return false;
+
   if (msg.type === 'TOGGLE') {
+    if (typeof msg.enabled !== 'boolean') return false;
     if (msg.enabled) {
       chrome.storage.local.set({ enabled: true, engineStatus: 'starting', engineError: null });
       chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(async (tabs) => {
         const userTabId = tabs[0]?.id;
+        if (userTabId) {
+          // Inject content script into active tab (covers non-listed sites via activeTab)
+          try {
+            await chrome.scripting.executeScript({
+              target: { tabId: userTabId },
+              files: ['content/content.js'],
+            });
+          } catch (_) { /* already injected or restricted page */ }
+        }
         await openTracker();
         if (userTabId) await attachDebugger(userTabId);
         sendResponse({ ok: true });
@@ -104,19 +127,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === 'GESTURE_DETECTED') {
+    if (typeof msg.gesture !== 'string') return false;
     relayGesture(msg.gesture, msg.data);
     return false;
   }
 
   if (msg.type === 'HAND_LANDMARKS') {
     if (debugTabId != null) {
-      chrome.tabs.sendMessage(debugTabId, msg).catch(() => {});
+      chrome.tabs.sendMessage(debugTabId, { type: 'HAND_LANDMARKS', pts: msg.pts ?? null }).catch(() => {});
     }
     return false;
   }
 
   if (msg.type === 'ENGINE_STATUS') {
-    chrome.storage.local.set({ engineStatus: msg.status, engineError: msg.error || null });
+    const status = typeof msg.status === 'string' ? msg.status : 'unknown';
+    const error = typeof msg.error === 'string' ? msg.error : null;
+    chrome.storage.local.set({ engineStatus: status, engineError: error });
     return false;
   }
 
@@ -124,6 +150,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     chrome.storage.local.get(['enabled', 'engineStatus', 'engineError', 'lastGesture', 'lastGestureTime'], (data) => sendResponse(data));
     return true;
   }
+
+  return false;
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {

@@ -1,5 +1,12 @@
+/**
+ * @file Tracker tab — runs MediaPipe hand detection and relays gestures.
+ * All video processing happens locally. No frames, images, or tracking data
+ * are stored, transmitted, or shared. The webcam stream is stopped on close.
+ */
 import { GestureEngine } from '../lib/gesture-engine.js';
 import { GestureDetector } from '../gesture-engine/gesture-detector.js';
+
+const DEBUG = false;
 
 const camEl = document.getElementById('cam');
 const overlayEl = document.getElementById('overlay');
@@ -12,6 +19,7 @@ let engine = null;
 let detector = null;
 let running = false;
 let flashTimer = null;
+let timerWorker = null;
 
 // Hand skeleton connections
 const CONNS = [
@@ -46,7 +54,6 @@ function drawLandmarks(landmarks) {
 
   ctx.clearRect(0, 0, w, h);
 
-  // Draw connections
   ctx.strokeStyle = 'rgba(0,255,100,0.5)';
   ctx.lineWidth = 2;
   for (const [i, j] of CONNS) {
@@ -56,7 +63,6 @@ function drawLandmarks(landmarks) {
     ctx.stroke();
   }
 
-  // Draw all points
   for (let i = 0; i < landmarks.length; i++) {
     const lm = landmarks[i];
     const x = lm.x * w;
@@ -73,10 +79,29 @@ function drawLandmarks(landmarks) {
   }
 }
 
-// Send landmarks to content script every frame (no skipping)
+/** Sends landmark positions to content script for widget overlay. */
 function sendLandmarks(landmarks) {
   const pts = landmarks.map(l => [l.x, l.y]);
   chrome.runtime.sendMessage({ type: 'HAND_LANDMARKS', pts }).catch(() => {});
+}
+
+/** Stops all media tracks and workers. Called on shutdown or camera loss. */
+function cleanup() {
+  if (timerWorker) { timerWorker.terminate(); timerWorker = null; }
+  if (engine) {
+    try { engine.stop(); } catch (_) {}
+    const video = engine.getVideoElement();
+    if (video && video.srcObject) {
+      video.srcObject.getTracks().forEach(t => t.stop());
+      video.srcObject = null;
+    }
+    engine = null;
+  }
+  if (camEl.srcObject) {
+    camEl.srcObject.getTracks().forEach(t => t.stop());
+    camEl.srcObject = null;
+  }
+  running = false;
 }
 
 async function start() {
@@ -99,7 +124,6 @@ async function start() {
 
     let handSeen = false;
     engine.on('frame', (ev) => {
-      // Sync canvas size to video
       if (camEl.videoWidth && overlayEl.width !== camEl.videoWidth) {
         overlayEl.width = camEl.videoWidth;
         overlayEl.height = camEl.videoHeight;
@@ -124,30 +148,42 @@ async function start() {
     running = true;
 
     const video = engine.getVideoElement();
-    if (video && video.srcObject) camEl.srcObject = video.srcObject;
+    if (video && video.srcObject) {
+      camEl.srcObject = video.srcObject;
+      // Handle camera permission revocation or device disconnect mid-session
+      for (const track of video.srcObject.getTracks()) {
+        track.addEventListener('ended', () => {
+          setStatus('Camera disconnected', 'err');
+          reportStatus('error', 'Camera disconnected');
+          cleanup();
+        });
+      }
+    }
 
-    // --- Anti-throttle: Worker-based timer replaces engine's setTimeout ---
+    // Anti-throttle: Worker-based timer replaces engine's setTimeout.
     // Chrome throttles setTimeout to 1s+ in background tabs.
     // A Worker's setInterval is NOT throttled, so we use it to drive the frame loop.
     clearTimeout(engine._rafId);
     const origTick = engine._tick.bind(engine);
     engine._tick = function() {
       origTick();
-      // origTick schedules a setTimeout internally — clear it, Worker handles timing
       clearTimeout(engine._rafId);
       engine._rafId = null;
     };
     const blob = new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' });
-    const timerWorker = new Worker(URL.createObjectURL(blob));
-    timerWorker.onmessage = () => { if (engine._running) engine._tick(); };
+    timerWorker = new Worker(URL.createObjectURL(blob));
+    timerWorker.onmessage = () => { if (engine && engine._running) engine._tick(); };
 
     setStatus('Tracking...', 'on');
     reportStatus('running');
   } catch (err) {
-    console.error('[PresentationPincher]', err);
-    setStatus('Error: ' + err.message.slice(0, 40), 'err');
-    reportStatus('error', err.message);
+    if (DEBUG) console.error('[PresentationPincher]', err);
+    setStatus('Error: ' + (err.message || 'Unknown error').slice(0, 40), 'err');
+    reportStatus('error', err.message || 'Unknown error');
   }
 }
+
+// Cleanup on tab close
+window.addEventListener('beforeunload', cleanup);
 
 start();

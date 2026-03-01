@@ -1,10 +1,17 @@
+/**
+ * @file Content script — webcam widget overlay with hand skeleton visualization.
+ * All video processing is local. No frames, images, or landmark data are stored or transmitted.
+ * The webcam stream is only used for display in the widget and is stopped on disable.
+ */
 (() => {
   if (window.__pp_listener) {
     try { chrome.runtime.onMessage.removeListener(window.__pp_listener); } catch (_) {}
   }
-  const old = document.getElementById('pp-widget');
+  const old = document.getElementById('pp-widget-host');
   if (old) old.remove();
 
+  let host = null;
+  let shadow = null;
   let widget = null;
   let videoEl = null;
   let canvasEl = null;
@@ -25,50 +32,80 @@
   function createWidget() {
     if (widget) return;
 
-    widget = document.createElement('div');
-    widget.id = 'pp-widget';
-    widget.style.cssText = `
-      position:fixed; bottom:20px; right:20px; width:220px;
-      z-index:2147483647; border-radius:12px; overflow:hidden;
-      box-shadow:0 4px 24px rgba(0,0,0,0.6);
-      border:2px solid rgba(108,99,255,0.4); background:#111;
-      font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-      transition: none;
+    // Shadow DOM host — isolates widget CSS/JS from the page
+    host = document.createElement('div');
+    host.id = 'pp-widget-host';
+    host.style.cssText = 'all:initial; position:fixed; bottom:20px; right:20px; z-index:2147483647;';
+    shadow = host.attachShadow({ mode: 'closed' });
+
+    // Scoped styles inside shadow root
+    const style = document.createElement('style');
+    style.textContent = `
+      :host { all: initial; }
+      .pp-widget {
+        width:220px; border-radius:12px; overflow:hidden;
+        box-shadow:0 4px 24px rgba(0,0,0,0.6);
+        border:2px solid rgba(108,99,255,0.4); background:#111;
+        font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+        transition: none;
+      }
+      .pp-header {
+        display:flex; align-items:center; justify-content:space-between;
+        padding:6px 10px; background:rgba(26,26,46,0.95);
+        cursor:move; user-select:none;
+      }
+      .pp-title { font-size:11px; color:#ccc; font-weight:500; }
+      .pp-close { cursor:pointer; color:#888; font-size:12px; padding:0 2px; background:none; border:none; }
+      .pp-close:hover { color:#fff; }
+      .pp-vidwrap { position:relative; width:100%; height:140px; }
+      .pp-video {
+        width:100%; height:100%; object-fit:cover;
+        transform:scaleX(-1); display:block; background:#222;
+      }
+      .pp-canvas {
+        position:absolute; top:0; left:0; width:100%; height:100%;
+        pointer-events:none; transform:scaleX(-1);
+      }
+      .pp-footer {
+        padding:5px 10px; background:rgba(26,26,46,0.95);
+        font-size:10px; color:#888;
+      }
     `;
+    shadow.appendChild(style);
+
+    widget = document.createElement('div');
+    widget.className = 'pp-widget';
 
     // Header
     const header = document.createElement('div');
-    header.style.cssText = `
-      display:flex; align-items:center; justify-content:space-between;
-      padding:6px 10px; background:rgba(26,26,46,0.95);
-      cursor:move; user-select:none;
-    `;
+    header.className = 'pp-header';
     const title = document.createElement('span');
-    title.style.cssText = 'font-size:11px; color:#ccc; font-weight:500;';
+    title.className = 'pp-title';
     title.textContent = '\u{1F90C} PresentationPincher';
-    const closeBtn = document.createElement('span');
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'pp-close';
     closeBtn.textContent = '\u2715';
-    closeBtn.style.cssText = 'cursor:pointer; color:#888; font-size:12px; padding:0 2px;';
-    closeBtn.onclick = (e) => {
+    closeBtn.setAttribute('aria-label', 'Close widget');
+    closeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       removeWidget();
       chrome.runtime.sendMessage({ type: 'TOGGLE', enabled: false });
-    };
+    });
     header.appendChild(title);
     header.appendChild(closeBtn);
 
-    // Video container (relative, holds video + canvas)
+    // Video container
     const vidWrap = document.createElement('div');
-    vidWrap.style.cssText = 'position:relative; width:100%; height:140px;';
+    vidWrap.className = 'pp-vidwrap';
 
     videoEl = document.createElement('video');
     videoEl.autoplay = true;
     videoEl.playsInline = true;
     videoEl.muted = true;
-    videoEl.style.cssText = 'width:100%; height:100%; object-fit:cover; transform:scaleX(-1); display:block; background:#222;';
+    videoEl.className = 'pp-video';
 
     canvasEl = document.createElement('canvas');
-    canvasEl.style.cssText = 'position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; transform:scaleX(-1);';
+    canvasEl.className = 'pp-canvas';
     ctxEl = canvasEl.getContext('2d');
 
     vidWrap.appendChild(videoEl);
@@ -76,10 +113,7 @@
 
     // Footer
     const footer = document.createElement('div');
-    footer.style.cssText = `
-      padding:5px 10px; background:rgba(26,26,46,0.95);
-      font-size:10px; color:#888;
-    `;
+    footer.className = 'pp-footer';
     statusEl = document.createElement('span');
     statusEl.textContent = 'Tracking active \u2014 pinch to advance';
     footer.appendChild(statusEl);
@@ -87,34 +121,53 @@
     widget.appendChild(header);
     widget.appendChild(vidWrap);
     widget.appendChild(footer);
-    document.body.appendChild(widget);
+    shadow.appendChild(widget);
+    document.body.appendChild(host);
 
-    // Drag
+    // Drag (operates on the host element positioning)
     let dragging = false, ox = 0, oy = 0;
     header.addEventListener('mousedown', (e) => {
       if (e.target === closeBtn) return;
       dragging = true;
-      const r = widget.getBoundingClientRect();
+      const r = host.getBoundingClientRect();
       ox = e.clientX - r.left; oy = e.clientY - r.top;
       e.preventDefault();
     });
     document.addEventListener('mousemove', (e) => {
       if (!dragging) return;
-      widget.style.right = 'auto'; widget.style.bottom = 'auto';
-      widget.style.left = (e.clientX - ox) + 'px';
-      widget.style.top = (e.clientY - oy) + 'px';
+      host.style.right = 'auto'; host.style.bottom = 'auto';
+      host.style.left = (e.clientX - ox) + 'px';
+      host.style.top = (e.clientY - oy) + 'px';
     });
     document.addEventListener('mouseup', () => { dragging = false; });
 
-    // Camera
+    // Camera — all processing is local, stream never leaves the device
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 320, height: 240 } })
-      .then((s) => { stream = s; videoEl.srcObject = s; })
+      .then((s) => {
+        stream = s;
+        videoEl.srcObject = s;
+        // Handle camera permission revocation or track ending mid-session
+        for (const track of s.getTracks()) {
+          track.addEventListener('ended', () => {
+            if (statusEl) statusEl.textContent = 'Camera disconnected';
+            stopStream();
+          });
+        }
+      })
       .catch(() => { if (statusEl) statusEl.textContent = 'Camera unavailable'; });
   }
 
+  function stopStream() {
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+    if (videoEl) videoEl.srcObject = null;
+  }
+
   function removeWidget() {
-    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-    if (widget) { widget.remove(); widget = null; videoEl = null; canvasEl = null; ctxEl = null; statusEl = null; }
+    stopStream();
+    if (host) { host.remove(); host = null; shadow = null; widget = null; videoEl = null; canvasEl = null; ctxEl = null; statusEl = null; }
   }
 
   // Smooth landmark rendering at 60fps
@@ -198,7 +251,11 @@
     }, 1500);
   }
 
-  function listener(msg) {
+  function listener(msg, sender) {
+    // Only accept messages from our own extension
+    if (sender.id !== chrome.runtime.id) return;
+    if (!msg || typeof msg.type !== 'string') return;
+
     if (msg.type === 'GESTURE_DETECTED' && msg.gesture === 'NEXT_SLIDE') {
       flashGreen();
     }

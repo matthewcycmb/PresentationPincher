@@ -4,15 +4,22 @@
   "version": "1.0.0",
   "description": "Pinch to advance slides — webcam-based gesture control for presentations",
   "permissions": ["activeTab", "scripting", "storage", "debugger"],
-  "host_permissions": [
-    "<all_urls>"
-  ],
   "background": {
     "service_worker": "background/background.js"
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
+      "matches": [
+        "https://docs.google.com/presentation/*",
+        "https://*.officeapps.live.com/*",
+        "https://*.sharepoint.com/*",
+        "https://www.canva.com/*",
+        "https://prezi.com/*",
+        "https://slides.com/*",
+        "https://pitch.com/*",
+        "https://www.beautiful.ai/*",
+        "https://gamma.app/*"
+      ],
       "js": ["content/content.js"],
       "css": ["content/content.css"],
       "run_at": "document_idle"
@@ -37,12 +44,21 @@
         "lib/vision_bundle.mjs",
         "lib/gesture-engine.js",
         "wasm/*",
-        "tracker/tracker.html",
-        "tracker/tracker.js",
+        "models/hand_landmarker.task",
         "gesture-engine/gesture-detector.js",
         "gesture-engine/gesture-config.js"
       ],
-      "matches": ["<all_urls>"]
+      "matches": [
+        "https://docs.google.com/*",
+        "https://*.officeapps.live.com/*",
+        "https://*.sharepoint.com/*",
+        "https://www.canva.com/*",
+        "https://prezi.com/*",
+        "https://slides.com/*",
+        "https://pitch.com/*",
+        "https://www.beautiful.ai/*",
+        "https://gamma.app/*"
+      ]
     }
   ],
   "content_security_policy": {

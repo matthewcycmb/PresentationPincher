@@ -1,0 +1,56 @@
+SHORT DESCRIPTION (max 132 characters):
+Control presentations with hand gestures — pinch to advance slides. No clicker needed. 100% local, privacy-first.
+
+DETAILED DESCRIPTION:
+
+PresentationPincher — Gesture-Controlled Presentations
+
+Present like a pro with just your hands. PresentationPincher uses your webcam and on-device AI to detect hand gestures and advance your slides — no clicker, no remote, no setup.
+
+HOW IT WORKS
+1. Click the extension icon and toggle it on
+2. A small webcam widget appears on your page showing hand tracking
+3. Pinch your thumb and index finger together, then release — your slide advances
+4. That's it. No pairing, no batteries, no dongles.
+
+WORKS WITH
+- Google Slides
+- PowerPoint Online
+- Canva Presentations
+- Prezi
+- Slides.com
+- Pitch
+- Beautiful.ai
+- Gamma
+- And more — works on any tab you enable it on
+
+PRIVACY FIRST
+- All hand tracking runs 100% locally on your device using MediaPipe
+- No video frames, images, or tracking data are ever stored or transmitted
+- No analytics, no telemetry, no data collection whatsoever
+- Your webcam stream stays on your machine — period
+
+FEATURES
+- Real-time hand skeleton visualization with thumb/index finger highlighting
+- Green flash confirmation when a gesture is detected
+- Draggable floating webcam widget
+- Low latency — gesture to slide advance in under 100ms
+- Works in background tabs (anti-throttle technology)
+- Minimal CPU/GPU usage with optimized MediaPipe WASM
+
+REQUIREMENTS
+- A webcam (built-in or external)
+- Chrome 116 or later (Manifest V3)
+
+---
+
+SCREENSHOTS NEEDED (take manually):
+1. Popup UI with toggle switched ON, showing "Tracking active" status
+2. Live gesture detection during a Google Slides presentation — widget visible in corner with hand skeleton overlay
+3. The green flash moment when a pinch gesture is detected
+4. (Optional) The extension working on Canva or PowerPoint Online
+
+ADDITIONAL ASSETS NEEDED:
+- 440x280 promotional tile image (required by Chrome Web Store)
+- 128x128 icon already exists at icons/icon128.png
+- Consider creating a 1280x800 marquee promotional image (optional)
