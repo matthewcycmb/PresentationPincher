@@ -113,6 +113,9 @@ async function start() {
       wasmPath: chrome.runtime.getURL('wasm'),
       delegate: 'GPU',
       numHands: 1,
+      minDetectionConfidence: 0.5,
+      minPresenceConfidence: 0.4,
+      minTrackingConfidence: 0.4,
     });
 
     detector = new GestureDetector();

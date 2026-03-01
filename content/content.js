@@ -38,6 +38,14 @@
     host.style.cssText = 'all:initial; position:fixed; bottom:20px; right:20px; z-index:2147483647;';
     shadow = host.attachShadow({ mode: 'closed' });
 
+    // Widget size presets (width, video height)
+    const SIZES = [
+      { w: 220, h: 140, label: 'S' },
+      { w: 320, h: 200, label: 'M' },
+      { w: 440, h: 280, label: 'L' },
+    ];
+    let sizeIdx = 0;
+
     // Scoped styles inside shadow root
     const style = document.createElement('style');
     style.textContent = `
@@ -47,7 +55,7 @@
         box-shadow:0 4px 24px rgba(0,0,0,0.6);
         border:2px solid rgba(108,99,255,0.4); background:#111;
         font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-        transition: none;
+        transition: width 0.2s ease, height 0.2s ease;
       }
       .pp-header {
         display:flex; align-items:center; justify-content:space-between;
@@ -55,9 +63,12 @@
         cursor:move; user-select:none;
       }
       .pp-title { font-size:11px; color:#ccc; font-weight:500; }
-      .pp-close { cursor:pointer; color:#888; font-size:12px; padding:0 2px; background:none; border:none; }
+      .pp-header-btns { display:flex; align-items:center; gap:6px; }
+      .pp-btn { cursor:pointer; color:#888; font-size:11px; padding:1px 5px; background:none; border:1px solid #555; border-radius:4px; font-family:inherit; }
+      .pp-btn:hover { color:#fff; border-color:#888; }
+      .pp-close { cursor:pointer; color:#888; font-size:12px; padding:0 2px; background:none; border:none; font-family:inherit; }
       .pp-close:hover { color:#fff; }
-      .pp-vidwrap { position:relative; width:100%; height:140px; }
+      .pp-vidwrap { position:relative; width:100%; height:140px; transition: height 0.2s ease; }
       .pp-video {
         width:100%; height:100%; object-fit:cover;
         transform:scaleX(-1); display:block; background:#222;
@@ -82,6 +93,22 @@
     const title = document.createElement('span');
     title.className = 'pp-title';
     title.textContent = '\u{1F90C} PresentationPincher';
+    const headerBtns = document.createElement('div');
+    headerBtns.className = 'pp-header-btns';
+
+    const resizeBtn = document.createElement('button');
+    resizeBtn.className = 'pp-btn';
+    resizeBtn.textContent = SIZES[sizeIdx].label;
+    resizeBtn.setAttribute('aria-label', 'Resize widget');
+    resizeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sizeIdx = (sizeIdx + 1) % SIZES.length;
+      const s = SIZES[sizeIdx];
+      widget.style.width = s.w + 'px';
+      vidWrap.style.height = s.h + 'px';
+      resizeBtn.textContent = s.label;
+    });
+
     const closeBtn = document.createElement('button');
     closeBtn.className = 'pp-close';
     closeBtn.textContent = '\u2715';
@@ -91,8 +118,11 @@
       removeWidget();
       chrome.runtime.sendMessage({ type: 'TOGGLE', enabled: false });
     });
+
+    headerBtns.appendChild(resizeBtn);
+    headerBtns.appendChild(closeBtn);
     header.appendChild(title);
-    header.appendChild(closeBtn);
+    header.appendChild(headerBtns);
 
     // Video container
     const vidWrap = document.createElement('div');
@@ -142,7 +172,7 @@
     document.addEventListener('mouseup', () => { dragging = false; });
 
     // Camera — all processing is local, stream never leaves the device
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 320, height: 240 } })
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } })
       .then((s) => {
         stream = s;
         videoEl.srcObject = s;
